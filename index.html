@@ -4705,5 +4705,83 @@ ${cardsHtml}
       checkOwnerInitialSession();
     });
   </script>
+  <!-- FieldRx In-App Password Reset Modal -->
+<div id="inAppResetModal" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.85); z-index:99999; align-items:center; justify-content:center; padding:20px;">
+  <div style="background:#fff; width:100%; max-width:360px; border-radius:16px; padding:24px; box-shadow:0 10px 25px rgba(0,0,0,0.3); font-family:sans-serif;">
+    <h3 style="margin:0 0 8px; color:#0f172a; font-size:18px;">Set New Owner Password</h3>
+    <p style="margin:0 0 16px; color:#64748b; font-size:13px;">Naya password daalein (kam se kam 6 characters):</p>
+    <input type="password" id="inAppNewPass" placeholder="Enter new password" style="width:100%; box-sizing:border-box; padding:12px; border:1px solid #cbd5e1; border-radius:8px; font-size:15px; margin-bottom:12px;">
+    <div id="inAppResetMsg" style="font-size:13px; margin-bottom:12px; display:none;"></div>
+    <button onclick="confirmInAppPasswordReset()" style="width:100%; padding:12px; background:#059669; color:#fff; border:none; border-radius:8px; font-size:15px; font-weight:600; cursor:pointer;">Update Password</button>
+    <button onclick="document.getElementById('inAppResetModal').style.display='none'" style="width:100%; padding:10px; background:transparent; color:#64748b; border:none; margin-top:8px; font-size:14px; cursor:pointer;">Cancel</button>
+  </div>
+</div>
+
+<script>
+  let activeResetOobCode = null;
+
+  function openInAppResetModal(code) {
+    activeResetOobCode = code;
+    document.getElementById('inAppNewPass').value = '';
+    const msg = document.getElementById('inAppResetMsg');
+    msg.style.display = 'none';
+    document.getElementById('inAppResetModal').style.display = 'flex';
+  }
+
+  async function confirmInAppPasswordReset() {
+    const newPass = document.getElementById('inAppNewPass').value.trim();
+    const msg = document.getElementById('inAppResetMsg');
+    if (newPass.length < 6) {
+      msg.style.color = '#dc2626';
+      msg.innerText = 'Password kam se kam 6 characters ka hona chahiye.';
+      msg.style.display = 'block';
+      return;
+    }
+    try {
+      await firebase.auth().confirmPasswordReset(activeResetOobCode, newPass);
+      msg.style.color = '#059669';
+      msg.innerText = 'Password update ho gaya! Ab naye password se login karein.';
+      msg.style.display = 'block';
+      setTimeout(() => {
+        document.getElementById('inAppResetModal').style.display = 'none';
+      }, 2000);
+    } catch (err) {
+      msg.style.color = '#dc2626';
+      msg.innerText = 'Error: ' + err.message;
+      msg.style.display = 'block';
+    }
+  }
+
+  // 1. Agar link browser mein khule to seedha FieldRx App mein bhejein
+  (function checkBrowserResetLink() {
+    const params = new URLSearchParams(window.location.search);
+    const mode = params.get('mode');
+    const oobCode = params.get('oobCode');
+    if (mode === 'resetPassword' && oobCode) {
+      const isNative = window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform();
+      if (!isNative) {
+        window.location.href = 'fieldrx://reset?oobCode=' + encodeURIComponent(oobCode);
+      } else {
+        openInAppResetModal(oobCode);
+      }
+    }
+  })();
+
+  // 2. FieldRx App ke andar Deep Link pakdein
+  document.addEventListener('DOMContentLoaded', () => {
+    if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App) {
+      window.Capacitor.Plugins.App.addListener('appUrlOpen', (event) => {
+        if (event.url && event.url.includes('oobCode=')) {
+          try {
+            const urlObj = new URL(event.url);
+            const code = urlObj.searchParams.get('oobCode');
+            if (code) openInAppResetModal(code);
+          } catch (e) {}
+        }
+      });
+    }
+  });
+</script>
+
 </body>
 </html>
