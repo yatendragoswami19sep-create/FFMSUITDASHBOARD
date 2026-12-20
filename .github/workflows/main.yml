@@ -32,9 +32,28 @@ jobs:
       - name: Setup Capacitor and Android Project
         run: |
           npm init -y
-          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
+          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/app@6
           npx cap init "FieldRx" "com.valchem.fieldrx" --web-dir www
           npx cap add android
+
+      - name: Add Deep Link to AndroidManifest
+        run: |
+          python3 -c '
+          path = "android/app/src/main/AndroidManifest.xml"
+          with open(path, "r") as f:
+              content = f.read()
+          intent = """
+              <intent-filter>
+                  <action android:name="android.intent.action.VIEW" />
+                  <category android:name="android.intent.category.DEFAULT" />
+                  <category android:name="android.intent.category.BROWSABLE" />
+                  <data android:scheme="fieldrx" android:host="reset" />
+              </intent-filter>
+          """
+          content = content.replace("</activity>", intent + "</activity>", 1)
+          with open(path, "w") as f:
+              f.write(content)
+          '
           npx cap sync android
 
       - name: Build Debug APK
